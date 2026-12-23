@@ -1,0 +1,50 @@
+name: Comparator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comparator:
+    name: Build and run lake comparator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install bubblewrap and allow user namespaces
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --ro-bind / / --unshare-all true
+
+      - name: Install elan
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the Mathlib cache
+        run: lake exe cache get
+
+      - name: Build
+        run: lake build LongRay Challenge Solution
+
+      - name: Comparator (Lean kernel and all bundled external checkers)
+        run: |
+          set -o pipefail
+          lake comparator --config comparator.json --paranoid 2>&1 | tee comparator.log
+          grep -q "Your solution is okay!" comparator.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparator-log
+          path: comparator.log
+          if-no-files-found: warn
