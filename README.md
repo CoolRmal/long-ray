@@ -70,3 +70,7 @@ lake comparator --paranoid
 
 The mathematics, the Lean code and this text were written by Claude (Anthropic) at the request of the repository owner.
 The proofs are machine-checked, but have not been peer reviewed.
+
+## License
+
+Released under the [Apache License 2.0](LICENSE).
